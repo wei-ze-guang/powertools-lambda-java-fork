@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Powertools Idempotency 模块详细说明</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #232f3e;
+            border-bottom: 3px solid #ff9900;
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+        }
+        h2 {
+            color: #232f3e;
+            margin-top: 40px;
+            margin-bottom: 20px;
+            padding-left: 10px;
+            border-left: 4px solid #ff9900;
+        }
+        h3 {
+            color: #545b64;
+            margin-top: 25px;
+            margin-bottom: 15px;
+        }
+        h4 {
+            color: #767676;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        p {
+            margin-bottom: 15px;
+            text-align: justify;
+        }
+        ul, ol {
+            margin-left: 30px;
+            margin-bottom: 15px;
+        }
+        li {
+            margin-bottom: 8px;
+        }
+        code {
+            background-color: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            color: #d63384;
+        }
+        pre {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        pre code {
+            background-color: transparent;
+            color: inherit;
+            padding: 0;
+        }
+        .module-structure {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .interface-box {
+            background-color: #e7f3ff;
+            border-left: 4px solid #0066cc;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .class-box {
+            background-color: #fff4e6;
+            border-left: 4px solid #ff9900;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .exception-box {
+            background-color: #ffe6e6;
+            border-left: 4px solid #cc0000;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #232f3e;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .toc {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 30px;
+        }
+        .toc ul {
+            list-style-type: none;
+            margin-left: 0;
+        }
+        .toc a {
+            color: #0066cc;
+            text-decoration: none;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        .highlight {
+            background-color: #fff3cd;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Powertools Idempotency 模块详细说明</h1>
+        
+        <div class="toc">
+            <h3>目录</h3>
+            <ul>
+                <li><a href="#overview">1. 模块概述</a></li>
+                <li><a href="#architecture">2. 架构设计</a></li>
+                <li><a href="#core-components">3. 核心组件</a></li>
+                <li><a href="#interfaces">4. 主要接口</a></li>
+                <li><a href="#annotations">5. 注解</a></li>
+                <li><a href="#persistence">6. 持久化层</a></li>
+                <li><a href="#exceptions">7. 异常处理</a></li>
+                <li><a href="#usage">8. 使用方式</a></li>
+                <li><a href="#configuration">9. 配置选项</a></li>
+            </ul>
+        </div>
+
+        <section id="overview">
+            <h2>1. 模块概述</h2>
+            <p>
+                <strong>powertools-idempotency</strong> 是 AWS Lambda Powertools for Java 库中的一个核心模块，
+                用于实现 Lambda 函数的幂等性（Idempotency）。幂等性是指无论操作执行多少次，结果都应该相同。
+                这对于处理重复请求、网络重试、Lambda 函数重试等场景非常重要。
+            </p>
+            <p>
+                该模块提供了两种使用方式：
+            </p>
+            <ul>
+                <li><strong>注解方式</strong>：使用 <code>@Idempotent</code> 注解标记方法</li>
+                <li><strong>函数式 API</strong>：使用 <code>Idempotency.makeIdempotent()</code> 方法</li>
+            </ul>
+            
+            <div class="module-structure">
+                <h3>模块结构</h3>
+                <pre><code>powertools-idempotency/
+├── powertools-idempotency-core/          # 核心功能模块
+│   ├── Idempotency.java                  # 主入口类
+│   ├── Idempotent.java                   # 幂等性注解
+│   ├── IdempotencyKey.java               # 幂等性键注解
+│   ├── IdempotencyConfig.java            # 配置类
+│   ├── persistence/                      # 持久化层接口
+│   │   ├── PersistenceStore.java         # 持久化存储接口
+│   │   ├── BasePersistenceStore.java     # 基础实现类
+│   │   └── DataRecord.java               # 数据记录类
+│   ├── internal/                         # 内部实现
+│   │   ├── IdempotencyHandler.java       # 幂等性处理器
+│   │   ├── IdempotentAspect.java         # AspectJ 切面
+│   │   └── cache/                        # 缓存实现
+│   │       └── LRUCache.java             # LRU 缓存
+│   └── exceptions/                       # 异常类
+└── powertools-idempotency-dynamodb/      # DynamoDB 实现
+    └── DynamoDBPersistenceStore.java     # DynamoDB 持久化存储实现</code></pre>
+            </div>
+        </section>
+
+        <section id="architecture">
+            <h2>2. 架构设计</h2>
+            <p>
+                模块采用分层架构设计，主要包含以下层次：
+            </p>
+            <ol>
+                <li><strong>API 层</strong>：提供用户接口（注解和函数式 API）</li>
+                <li><strong>处理层</strong>：<code>IdempotencyHandler</code> 负责幂等性逻辑处理</li>
+                <li><strong>持久化层</strong>：抽象接口 <code>PersistenceStore</code> 和具体实现</li>
+                <li><strong>缓存层</strong>：可选的本地 LRU 缓存，提高性能</li>
+            </ol>
+            
+            <h3>2.1 工作流程</h3>
+            <ol>
+                <li><strong>初始化阶段</strong>：配置持久化存储和幂等性配置</li>
+                <li><strong>请求处理</strong>：
+                    <ul>
+                        <li>提取幂等性键（从事件中提取或使用参数）</li>
+                        <li>检查缓存中是否存在记录</li>
+                        <li>如果不存在，尝试在持久化存储中保存"进行中"状态</li>
+                        <li>如果已存在，根据状态处理（返回缓存结果或抛出异常）</li>
+                    </ul>
+                </li>
+                <li><strong>执行函数</strong>：如果记录不存在或已过期，执行实际函数</li>
+                <li><strong>保存结果</strong>：函数执行成功后，保存结果到持久化存储</li>
+                <li><strong>异常处理</strong>：如果函数执行失败，删除"进行中"记录</li>
+            </ol>
+        </section>
+
+        <section id="core-components">
+            <h2>3. 核心组件</h2>
+            
+            <div class="class-box">
+                <h3>3.1 Idempotency 类</h3>
+                <p>
+                    <code>Idempotency</code> 是模块的主入口类，提供配置和函数式 API。
+                </p>
+                <h4>主要方法：</h4>
+                <ul>
+                    <li><code>config()</code>：返回配置构建器，用于配置持久化存储和幂等性设置</li>
+                    <li><code>registerLambdaContext(Context)</code>：注册 Lambda 上下文，用于超时处理</li>
+                    <li><code>makeIdempotent()</code>：多个重载方法，用于使函数具有幂等性</li>
+                </ul>
+                <h4>函数式 API 示例：</h4>
+                <pre><code>// 单参数函数
+public Basket handleRequest(Product input, Context context) {
+    Idempotency.registerLambdaContext(context);
+    return Idempotency.makeIdempotent(this::processProduct, input, Basket.class);
+}
+
+// 多参数函数
+public String handleRequest(SQSEvent event, Context context) {
+    Idempotency.registerLambdaContext(context);
+    return Idempotency.makeIdempotent(
+        event.getRecords().get(0).getBody(),
+        () -> processPayment(orderId, amount, currency),
+        String.class
+    );
+}</code></pre>
+            </div>
+
+            <div class="class-box">
+                <h3>3.2 IdempotencyHandler 类</h3>
+                <p>
+                    <code>IdempotencyHandler</code> 是内部处理类，负责实际的幂等性逻辑。
+                </p>
+                <h4>主要职责：</h4>
+                <ul>
+                    <li>处理幂等性键的提取和哈希</li>
+                    <li>与持久化存储交互（保存、获取、更新、删除记录）</li>
+                    <li>处理记录的不同状态（INPROGRESS、COMPLETED、EXPIRED）</li>
+                    <li>处理并发场景和重试逻辑</li>
+                    <li>序列化和反序列化响应数据</li>
+                </ul>
+                <h4>处理流程：</h4>
+                <ol>
+                    <li>尝试保存"进行中"记录（<code>saveInProgress</code>）</li>
+                    <li>如果记录已存在，获取现有记录并处理</li>
+                    <li>根据记录状态决定是返回缓存结果还是执行函数</li>
+                    <li>函数执行成功后保存结果，失败则删除记录</li>
+                </ol>
+            </div>
+
+            <div class="class-box">
+                <h3>3.3 IdempotentAspect 类</h3>
+                <p>
+                    <code>IdempotentAspect</code> 是 AspectJ 切面类，用于处理 <code>@Idempotent</code> 注解。
+                </p>
+                <h4>功能：</h4>
+                <ul>
+                    <li>拦截带有 <code>@Idempotent</code> 注解的方法调用</li>
+                    <li>从方法参数中提取幂等性键</li>
+                    <li>创建 <code>IdempotencyHandler</code> 并执行处理逻辑</li>
+                    <li>支持在 Lambda Handler 方法上使用，也支持在其他方法上使用</li>
+                </ul>
+            </div>
+
+            <div class="class-box">
+                <h3>3.4 IdempotencyConfig 类</h3>
+                <p>
+                    <code>IdempotencyConfig</code> 用于配置幂等性的各种参数。
+                </p>
+                <h4>配置选项：</h4>
+                <ul>
+                    <li><code>eventKeyJMESPath</code>：JMESPath 表达式，用于从事件中提取幂等性键</li>
+                    <li><code>payloadValidationJMESPath</code>：JMESPath 表达式，用于验证负载</li>
+                    <li><code>expirationInSeconds</code>：记录过期时间（秒），默认 1 小时</li>
+                    <li><code>useLocalCache</code>：是否使用本地缓存，默认 false</li>
+                    <li><code>localCacheMaxItems</code>：本地缓存最大条目数，默认 256</li>
+                    <li><code>throwOnNoIdempotencyKey</code>：如果没有找到幂等性键是否抛出异常</li>
+                    <li><code>hashFunction</code>：哈希函数名称，默认 MD5</li>
+                    <li><code>responseHook</code>：响应钩子函数，用于处理返回的响应数据</li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="interfaces">
+            <h2>4. 主要接口</h2>
+            
+            <div class="interface-box">
+                <h3>4.1 PersistenceStore 接口</h3>
+                <p>
+                    持久化存储接口，定义了与持久化层交互的基本操作。
+                </p>
+                <h4>方法：</h4>
+                <table>
+                    <tr>
+                        <th>方法</th>
+                        <th>说明</th>
+                    </tr>
+                    <tr>
+                        <td><code>getRecord(String idempotencyKey)</code></td>
+                        <td>根据幂等性键获取记录</td>
+                    </tr>
+                    <tr>
+                        <td><code>putRecord(DataRecord record, Instant now)</code></td>
+                        <td>保存记录（如果不存在）</td>
+                    </tr>
+                    <tr>
+                        <td><code>updateRecord(DataRecord record)</code></td>
+                        <td>更新现有记录</td>
+                    </tr>
+                    <tr>
+                        <td><code>deleteRecord(String idempotencyKey)</code></td>
+                        <td>删除记录</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="class-box">
+                <h3>4.2 BasePersistenceStore 抽象类</h3>
+                <p>
+                    <code>BasePersistenceStore</code> 是 <code>PersistenceStore</code> 的基础实现，
+                    提供了通用的功能，包括：
+                </p>
+                <ul>
+                    <li>幂等性键的提取和哈希计算</li>
+                    <li>负载验证</li>
+                    <li>本地缓存管理（可选）</li>
+                    <li>记录状态管理</li>
+                    <li>JMESPath 表达式处理</li>
+                </ul>
+                <p>
+                    具体的持久化实现（如 <code>DynamoDBPersistenceStore</code>）继承此类并实现具体的存储操作。
+                </p>
+            </div>
+
+            <div class="class-box">
+                <h3>4.3 DataRecord 类</h3>
+                <p>
+                    <code>DataRecord</code> 表示幂等性记录的数据结构。
+                </p>
+                <h4>字段：</h4>
+                <ul>
+                    <li><code>idempotencyKey</code>：幂等性键（哈希值）</li>
+                    <li><code>status</code>：记录状态（INPROGRESS、COMPLETED、EXPIRED）</li>
+                    <li><code>expiryTimestamp</code>：过期时间戳（秒）</li>
+                    <li><code>responseData</code>：响应数据（JSON 字符串）</li>
+                    <li><code>payloadHash</code>：负载哈希值（用于验证）</li>
+                    <li><code>inProgressExpiryTimestamp</code>：进行中状态的过期时间戳（毫秒）</li>
+                </ul>
+                <h4>状态说明：</h4>
+                <ul>
+                    <li><strong>INPROGRESS</strong>：函数正在执行中</li>
+                    <li><strong>COMPLETED</strong>：函数已成功执行</li>
+                    <li><strong>EXPIRED</strong>：记录已过期</li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="annotations">
+            <h2>5. 注解</h2>
+            
+            <div class="class-box">
+                <h3>5.1 @Idempotent 注解</h3>
+                <p>
+                    用于标记方法具有幂等性。可以放在 Lambda Handler 方法或其他方法上。
+                </p>
+                <h4>使用示例：</h4>
+                <pre><code>@Idempotent
+public String handleRequest(String event, Context ctx) {
+    // 处理逻辑
+    return result;
+}</code></pre>
+                <p>
+                    当方法只有一个参数时，该参数会自动用作幂等性键。
+                    当方法有多个参数时，需要使用 <code>@IdempotencyKey</code> 注解标记哪个参数作为幂等性键。
+                </p>
+            </div>
+
+            <div class="class-box">
+                <h3>5.2 @IdempotencyKey 注解</h3>
+                <p>
+                    用于标记方法参数作为幂等性键。必须与 <code>@Idempotent</code> 注解一起使用。
+                </p>
+                <h4>使用示例：</h4>
+                <pre><code>@Idempotent
+private MyObject subMethod(String param1, @IdempotencyKey String param2) {
+    // param2 将用作幂等性键
+    return something;
+}</code></pre>
+            </div>
+        </section>
+
+        <section id="persistence">
+            <h2>6. 持久化层</h2>
+            
+            <div class="class-box">
+                <h3>6.1 DynamoDBPersistenceStore 类</h3>
+                <p>
+                    <code>DynamoDBPersistenceStore</code> 是 DynamoDB 的持久化存储实现，
+                    继承自 <code>BasePersistenceStore</code>。
+                </p>
+                <h4>特性：</h4>
+                <ul>
+                    <li>支持单键表（只有分区键）和复合键表（分区键 + 排序键）</li>
+                    <li>使用条件表达式确保原子性操作</li>
+                    <li>支持 TTL（Time To Live）自动清理过期记录</li>
+                    <li>支持进行中状态的超时处理</li>
+                    <li>实现了 CRaC（Coordinated Restore at Checkpoint）接口，支持快照恢复</li>
+                </ul>
+                <h4>DynamoDB 表结构：</h4>
+                <table>
+                    <tr>
+                        <th>属性名</th>
+                        <th>类型</th>
+                        <th>说明</th>
+                    </tr>
+                    <tr>
+                        <td>id (或自定义分区键)</td>
+                        <td>String</td>
+                        <td>分区键，默认值为 "idempotency#[function-name]"</td>
+                    </tr>
+                    <tr>
+                        <td>sortKey (可选)</td>
+                        <td>String</td>
+                        <td>排序键，存储实际的幂等性键</td>
+                    </tr>
+                    <tr>
+                        <td>expiration</td>
+                        <td>Number</td>
+                        <td>过期时间戳（秒），用于 TTL</td>
+                    </tr>
+                    <tr>
+                        <td>in_progress_expiration</td>
+                        <td>Number</td>
+                        <td>进行中状态的过期时间戳（毫秒）</td>
+                    </tr>
+                    <tr>
+                        <td>status</td>
+                        <td>String</td>
+                        <td>记录状态</td>
+                    </tr>
+                    <tr>
+                        <td>data</td>
+                        <td>String</td>
+                        <td>响应数据（JSON 字符串）</td>
+                    </tr>
+                    <tr>
+                        <td>validation</td>
+                        <td>String</td>
+                        <td>负载哈希值（可选）</td>
+                    </tr>
+                </table>
+                <h4>使用示例：</h4>
+                <pre><code>DynamoDBPersistenceStore persistenceStore = DynamoDBPersistenceStore.builder()
+    .withTableName("idempotency-table")
+    .withKeyAttr("id")
+    .withSortKeyAttr("sortKey")
+    .build();
+
+Idempotency.config()
+    .withPersistenceStore(persistenceStore)
+    .configure();</code></pre>
+            </div>
+
+            <div class="class-box">
+                <h3>6.2 LRUCache 类</h3>
+                <p>
+                    <code>LRUCache</code> 是基于 <code>LinkedHashMap</code> 实现的 LRU（最近最少使用）缓存。
+                    用于在本地缓存幂等性结果，减少对持久化存储的访问。
+                </p>
+                <h4>特性：</h4>
+                <ul>
+                    <li>自动淘汰最久未使用的条目</li>
+                    <li>只缓存 COMPLETED 状态的记录</li>
+                    <li>不缓存 INPROGRESS 状态的记录（因为可能被外部更新）</li>
+                    <li>检查记录是否过期</li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="exceptions">
+            <h2>7. 异常处理</h2>
+            <p>
+                模块定义了多个异常类，用于处理各种错误情况：
+            </p>
+            
+            <div class="exception-box">
+                <h3>异常类列表</h3>
+                <table>
+                    <tr>
+                        <th>异常类</th>
+                        <th>说明</th>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyConfigurationException</code></td>
+                        <td>配置错误，如方法返回 void、无法获取负载等</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyKeyException</code></td>
+                        <td>无法找到或提取幂等性键</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyItemNotFoundException</code></td>
+                        <td>在持久化存储中找不到记录</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyItemAlreadyExistsException</code></td>
+                        <td>尝试保存已存在的记录</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyAlreadyInProgressException</code></td>
+                        <td>相同幂等性键的请求正在处理中</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyValidationException</code></td>
+                        <td>负载验证失败（负载哈希不匹配）</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyInconsistentStateException</code></td>
+                        <td>持久化存储状态不一致（并发场景）</td>
+                    </tr>
+                    <tr>
+                        <td><code>IdempotencyPersistenceLayerException</code></td>
+                        <td>持久化层操作失败</td>
+                    </tr>
+                </table>
+            </div>
+        </section>
+
+        <section id="usage">
+            <h2>8. 使用方式</h2>
+            
+            <h3>8.1 注解方式</h3>
+            <pre><code>public class PaymentHandler implements RequestHandler&lt;PaymentRequest, PaymentResponse&gt; {
+    
+    public PaymentHandler() {
+        // 配置幂等性
+        DynamoDBPersistenceStore persistenceStore = DynamoDBPersistenceStore.builder()
+            .withTableName("idempotency-table")
+            .build();
+            
+        Idempotency.config()
+            .withPersistenceStore(persistenceStore)
+            .withConfig(IdempotencyConfig.builder()
+                .withEventKeyJMESPath("paymentId")
+                .withExpiration(Duration.ofHours(1))
+                .build())
+            .configure();
+    }
+    
+    @Idempotent
+    public PaymentResponse handleRequest(PaymentRequest request, Context context) {
+        // 处理支付逻辑
+        return processPayment(request);
+    }
+}</code></pre>
+
+            <h3>8.2 函数式 API 方式</h3>
+            <pre><code>public class OrderHandler implements RequestHandler&lt;OrderEvent, String&gt; {
+    
+    public OrderHandler() {
+        // 配置幂等性
+        DynamoDBPersistenceStore persistenceStore = DynamoDBPersistenceStore.builder()
+            .withTableName("idempotency-table")
+            .build();
+            
+        Idempotency.config()
+            .withPersistenceStore(persistenceStore)
+            .configure();
+    }
+    
+    public String handleRequest(OrderEvent event, Context context) {
+        Idempotency.registerLambdaContext(context);
+        
+        // 使用函数式 API
+        return Idempotency.makeIdempotent(
+            event.getOrderId(),
+            () -> processOrder(event),
+            String.class
+        );
+    }
+    
+    private String processOrder(OrderEvent event) {
+        // 处理订单逻辑
+        return "Order processed: " + event.getOrderId();
+    }
+}</code></pre>
+
+            <h3>8.3 多参数方法</h3>
+            <pre><code>@Idempotent
+public String processPayment(String orderId, @IdempotencyKey String paymentId, 
+                              BigDecimal amount, String currency) {
+    // paymentId 将用作幂等性键
+    return executePayment(paymentId, amount, currency);
+}</code></pre>
+
+            <h3>8.4 使用 JMESPath 提取键</h3>
+            <pre><code>IdempotencyConfig config = IdempotencyConfig.builder()
+    // API Gateway 事件
+    .withEventKeyJMESPath("powertools_json(body).paymentId")
+    // SQS 事件
+    .withEventKeyJMESPath("Records[*].powertools_json(body).orderId")
+    // EventBridge 事件
+    .withEventKeyJMESPath("detail.orderId")
+    .build();</code></pre>
+        </section>
+
+        <section id="configuration">
+            <h2>9. 配置选项</h2>
+            
+            <h3>9.1 IdempotencyConfig 配置</h3>
+            <table>
+                <tr>
+                    <th>配置项</th>
+                    <th>类型</th>
+                    <th>默认值</th>
+                    <th>说明</th>
+                </tr>
+                <tr>
+                    <td>eventKeyJMESPath</td>
+                    <td>String</td>
+                    <td>null</td>
+                    <td>从事件中提取幂等性键的 JMESPath 表达式</td>
+                </tr>
+                <tr>
+                    <td>payloadValidationJMESPath</td>
+                    <td>String</td>
+                    <td>null</td>
+                    <td>用于验证负载的 JMESPath 表达式</td>
+                </tr>
+                <tr>
+                    <td>expirationInSeconds</td>
+                    <td>long</td>
+                    <td>3600 (1小时)</td>
+                    <td>记录过期时间（秒）</td>
+                </tr>
+                <tr>
+                    <td>useLocalCache</td>
+                    <td>boolean</td>
+                    <td>false</td>
+                    <td>是否启用本地缓存</td>
+                </tr>
+                <tr>
+                    <td>localCacheMaxItems</td>
+                    <td>int</td>
+                    <td>256</td>
+                    <td>本地缓存最大条目数</td>
+                </tr>
+                <tr>
+                    <td>throwOnNoIdempotencyKey</td>
+                    <td>boolean</td>
+                    <td>false</td>
+                    <td>找不到幂等性键时是否抛出异常</td>
+                </tr>
+                <tr>
+                    <td>hashFunction</td>
+                    <td>String</td>
+                    <td>"MD5"</td>
+                    <td>哈希函数名称（MD5、SHA-1、SHA-256 等）</td>
+                </tr>
+                <tr>
+                    <td>responseHook</td>
+                    <td>BiFunction</td>
+                    <td>null</td>
+                    <td>响应钩子函数，用于处理返回的响应数据</td>
+                </tr>
+            </table>
+
+            <h3>9.2 DynamoDBPersistenceStore 配置</h3>
+            <table>
+                <tr>
+                    <th>配置项</th>
+                    <th>类型</th>
+                    <th>默认值</th>
+                    <th>说明</th>
+                </tr>
+                <tr>
+                    <td>tableName</td>
+                    <td>String</td>
+                    <td>必需</td>
+                    <td>DynamoDB 表名</td>
+                </tr>
+                <tr>
+                    <td>keyAttr</td>
+                    <td>String</td>
+                    <td>"id"</td>
+                    <td>分区键属性名</td>
+                </tr>
+                <tr>
+                    <td>staticPkValue</td>
+                    <td>String</td>
+                    <td>"idempotency#[function-name]"</td>
+                    <td>分区键值（使用排序键时）</td>
+                </tr>
+                <tr>
+                    <td>sortKeyAttr</td>
+                    <td>String</td>
+                    <td>null</td>
+                    <td>排序键属性名（可选）</td>
+                </tr>
+                <tr>
+                    <td>expiryAttr</td>
+                    <td>String</td>
+                    <td>"expiration"</td>
+                    <td>过期时间属性名</td>
+                </tr>
+                <tr>
+                    <td>statusAttr</td>
+                    <td>String</td>
+                    <td>"status"</td>
+                    <td>状态属性名</td>
+                </tr>
+                <tr>
+                    <td>dataAttr</td>
+                    <td>String</td>
+                    <td>"data"</td>
+                    <td>数据属性名</td>
+                </tr>
+                <tr>
+                    <td>validationAttr</td>
+                    <td>String</td>
+                    <td>"validation"</td>
+                    <td>验证属性名</td>
+                </tr>
+            </table>
+
+            <h3>9.3 环境变量</h3>
+            <ul>
+                <li><code>POWERTOOLS_IDEMPOTENCY_DISABLED</code>：设置为非 "false" 的值可禁用幂等性功能</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>10. 最佳实践</h2>
+            <ul>
+                <li>在 Lambda Handler 的构造函数中配置幂等性，而不是在每次调用时配置</li>
+                <li>始终调用 <code>Idempotency.registerLambdaContext(context)</code> 以启用超时处理</li>
+                <li>为 DynamoDB 表配置 TTL，自动清理过期记录</li>
+                <li>使用本地缓存可以提高性能，但要注意内存使用</li>
+                <li>选择合适的过期时间，平衡存储成本和业务需求</li>
+                <li>使用负载验证确保相同幂等性键的请求具有相同的负载</li>
+                <li>处理各种异常情况，提供适当的错误响应</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>11. 总结</h2>
+            <p>
+                <strong>powertools-idempotency</strong> 模块为 AWS Lambda 函数提供了完整的幂等性解决方案。
+                它通过注解和函数式 API 两种方式，让开发者可以轻松地为 Lambda 函数添加幂等性支持。
+                模块采用分层架构设计，支持可扩展的持久化存储实现，默认提供 DynamoDB 实现。
+                通过本地缓存、负载验证、超时处理等特性，确保在各种场景下都能正确工作。
+            </p>
+            <p>
+                该模块主要服务于以下场景：
+            </p>
+            <ul>
+                <li>处理重复的 API 请求</li>
+                <li>处理网络重试导致的重复调用</li>
+                <li>处理 Lambda 函数的重试</li>
+                <li>确保关键操作的幂等性（如支付、订单处理等）</li>
+                <li>批量处理中的去重</li>
+            </ul>
+        </section>
+    </div>
+</body>
+</html>

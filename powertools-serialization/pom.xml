@@ -31,6 +31,8 @@
     <description>Utilities for JSON serialization used across the project.</description>
 
     <dependencies>
+<!--        jmespath-jackson 是一个用于 JSON 查询 的 Java 库，它集成了 JMESPath 语法和 Jackson JSON 序列化框架。JMESPath 是一种
+查询语言，用于从 JSON 数据中提取、筛选和操作信息。通过这个库，你可以在 Java 中方便地使用 JMESPath 查询 来访问 JSON 数据结构。-->
         <dependency>
             <groupId>io.burt</groupId>
             <artifactId>jmespath-jackson</artifactId>
