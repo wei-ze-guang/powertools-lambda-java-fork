@@ -75,7 +75,9 @@
         <module>powertools-parameters/powertools-parameters-dynamodb</module>
         <module>powertools-parameters/powertools-parameters-appconfig</module>
         <module>powertools-parameters/powertools-parameters-tests</module>
+
         <module>examples</module>
+        <module>powertools-idempotency-spring</module>
     </modules>
 
     <properties>
