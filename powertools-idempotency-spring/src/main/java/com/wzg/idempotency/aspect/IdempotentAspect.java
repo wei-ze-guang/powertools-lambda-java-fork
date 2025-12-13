@@ -75,12 +75,84 @@ public class IdempotentAspect {
     /**
      * 切点定义：拦截所有被 @Idempotent 注解标记的方法
      * 
-     * 这个切点会匹配所有带有 @Idempotent 注解的方法，无论方法在哪个类中
-     * 例如：@Idempotent public String processOrder(OrderRequest request) { ... }
+     * <h3>为什么方法需要参数？</h3>
+     * <p>虽然这个方法的方法体是空的，但参数 {@code idempotent} 有重要作用：</p>
+     * <ol>
+     *   <li><b>绑定注解实例：</b>参数名 {@code idempotent} 在切点表达式中被引用，
+     *       用于将方法上的 {@code @Idempotent} 注解实例绑定到这个参数</li>
+     *   <li><b>传递给通知方法：</b>在 {@code @Around}、{@code @Before} 等通知方法中，
+     *       可以通过这个参数访问注解实例，获取注解的属性值（虽然 {@code @Idempotent} 没有属性）</li>
+     *   <li><b>AspectJ语法要求：</b>当切点表达式使用 {@code @annotation()} 时，
+     *       如果需要在通知方法中访问注解实例，必须在切点方法中声明对应的参数</li>
+     * </ol>
+     * 
+     * <h3>参数传递流程：</h3>
+     * <pre>{@code
+     * // 1. 切点方法定义（这里）
+     * @Pointcut("@annotation(com.wzg.idempotency.annotation.Idempotent)")
+     * public void callAt(Idempotent idempotent) { }
+     * 
+     * // 2. 切点表达式引用参数名
+     * @Around("callAt(idempotent) && ...")
+     * 
+     * // 3. 通知方法接收注解实例
+     * public Object around(ProceedingJoinPoint pjp, Idempotent idempotent) {
+     *     // 这里可以使用 idempotent 参数（虽然@Idempotent没有属性）
+     * }
+     * }</pre>
+     * 
+     * <h3>实际例子：</h3>
+     * <p>假设 {@code @Idempotent} 有属性（虽然实际没有）：</p>
+     * <pre>{@code
+     * @Idempotent(timeout = 1000)  // 假设有这个属性
+     * public String processOrder(OrderRequest request) { ... }
+     * 
+     * // 在通知方法中可以访问：
+     * public Object around(ProceedingJoinPoint pjp, Idempotent idempotent) {
+     *     int timeout = idempotent.timeout();  // 获取注解属性值
+     * }
+     * }</pre>
+     * 
+     * <h3>为什么方法体为空？</h3>
+     * <p>{@code @Pointcut} 方法的方法体必须为空，因为：
+     * <ul>
+     *   <li>切点方法只是定义切点的位置，不执行任何逻辑</li>
+     *   <li>实际的匹配逻辑由AspectJ根据切点表达式执行</li>
+     *   <li>参数的作用是"绑定"注解实例，而不是在方法体中使用</li>
+     * </ul>
+     * </p>
+     * 
+     * <h3>参数名的重要性：</h3>
+     * <p>参数名 {@code idempotent} 必须在切点表达式中使用，这样AspectJ才能：
+     * <ul>
+     *   <li>识别这是一个"绑定参数"（bound parameter）</li>
+     *   <li>将匹配到的注解实例传递给通知方法</li>
+     *   <li>如果没有在切点表达式中使用参数名，参数会被忽略</li>
+     * </ul>
+     * </p>
+     * 
+     * <h3>切点表达式说明：</h3>
+     * <p>{@code @annotation(com.wzg.idempotency.annotation.Idempotent)} 的含义：
+     * <ul>
+     *   <li>{@code @annotation(...)}：匹配带有指定注解的方法</li>
+     *   <li>参数 {@code idempotent}：绑定注解实例，可以在通知方法中使用</li>
+     *   <li>如果不写参数：{@code @annotation(Idempotent)} 也可以，但无法在通知方法中访问注解实例</li>
+     * </ul>
+     * </p>
+     * 
+     * @param idempotent 绑定参数，用于在通知方法中访问 {@code @Idempotent} 注解实例。
+     *                   虽然 {@code @Idempotent} 注解当前没有属性，但保留参数是为了：
+     *                   1. 符合AspectJ的语法规范
+     *                   2. 如果将来注解添加属性，可以方便访问
+     *                   3. 在切点表达式中引用参数名，实现注解实例的绑定
      */
     @Pointcut("@annotation(com.wzg.idempotency.annotation.Idempotent)")
     public void callAt(Idempotent idempotent) {
         // 切点方法体为空是正常的，这只是定义切点的位置
+        // 参数 idempotent 的作用是：
+        // 1. 在切点表达式中绑定注解实例（见 @Around 中的 "callAt(idempotent)"）
+        // 2. 在通知方法中可以通过参数访问注解实例
+        // 3. 虽然 @Idempotent 当前没有属性，但保留参数符合AspectJ规范
     }
 
     /**
@@ -98,6 +170,39 @@ public class IdempotentAspect {
      * @param idempotent @Idempotent 注解实例
      * @return 方法执行结果（可能是缓存的结果，也可能是新执行的结果）
      * @throws Throwable 方法执行或幂等性处理过程中可能抛出的异常
+     */
+    /**
+     * 环绕通知的切点表达式说明：
+     * 
+     * <h3>切点表达式解析：</h3>
+     * <pre>{@code
+     * callAt(idempotent) && execution(@com.wzg.idempotency.annotation.Idempotent * *.*(..))
+     * }</pre>
+     * 
+     * <ul>
+     *   <li><b>callAt(idempotent)：</b>引用上面定义的切点方法，{@code idempotent} 是参数名，
+     *       用于绑定 {@code @Idempotent} 注解实例</li>
+     *   <li><b>&&：</b>逻辑与，两个条件都要满足</li>
+     *   <li><b>execution(...)：</b>匹配方法执行，确保是方法调用而不是字段访问等</li>
+     * </ul>
+     * 
+     * <h3>argNames 参数说明：</h3>
+     * <p>{@code argNames = "pjp,idempotent"} 指定了参数名，用于：
+     * <ul>
+     *   <li>AspectJ 将切点表达式中的 {@code idempotent} 绑定到方法参数</li>
+     *   <li>确保参数顺序和类型匹配</li>
+     *   <li>如果参数名与切点表达式中的变量名一致，可以省略 argNames</li>
+     * </ul>
+     * </p>
+     * 
+     * <h3>为什么需要 idempotent 参数？</h3>
+     * <p>虽然当前 {@code @Idempotent} 注解没有属性，但保留参数的原因：
+     * <ul>
+     *   <li>如果将来注解添加属性（如 {@code timeout}、{@code key} 等），可以访问</li>
+     *   <li>符合 AspectJ 的最佳实践</li>
+     *   <li>切点表达式 {@code callAt(idempotent)} 需要这个参数来绑定注解实例</li>
+     * </ul>
+     * </p>
      */
     @Around(value = "callAt(idempotent) && execution(@com.wzg.idempotency.annotation.Idempotent * *.*(..))", 
             argNames = "pjp,idempotent")

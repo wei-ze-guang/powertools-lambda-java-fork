@@ -94,7 +94,7 @@
             <version>${spring-boot.version}</version>
             <optional>true</optional>
         </dependency>
-        
+
         <!-- Redisson -->
         <dependency>
             <groupId>org.redisson</groupId>
@@ -102,7 +102,8 @@
             <version>3.24.3</version>
             <optional>true</optional>
         </dependency>
-        
+
+
         <!-- Spring Boot Configuration Processor -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
