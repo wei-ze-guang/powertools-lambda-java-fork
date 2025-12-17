@@ -209,6 +209,7 @@ public class IdempotentAspect {
     public Object around(ProceedingJoinPoint pjp, Idempotent idempotent) throws Throwable {
         // 获取被拦截的方法信息
         Method method = ((MethodSignature) pjp.getSignature()).getMethod();
+
         
         // 验证：幂等性只能应用于有返回值的方法
         // 原因：幂等性需要缓存执行结果，void 方法没有返回值可以缓存
@@ -307,9 +308,9 @@ public class IdempotentAspect {
             
             // 如果没有找到 @IdempotencyKey 注解，payload 仍为 null
             // 这会导致 around() 方法抛出异常
-            if (payload == null) {
-                LOG.warn("方法有多个参数，但未找到被 @IdempotencyKey 注解标记的参数");
-            }
+//            if (payload == null) {
+//                LOG.warn("方法有多个参数，但未找到被 @IdempotencyKey 注解标记的参数");
+//            }
         }
 
         LOG.info("payload={}", payload);

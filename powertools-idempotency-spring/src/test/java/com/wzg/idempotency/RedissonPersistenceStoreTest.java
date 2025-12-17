@@ -40,7 +40,7 @@ class RedissonPersistenceStoreTest {
 
     private static final Logger logger = LoggerFactory.getLogger(RedissonPersistenceStoreTest.class);
 
-    private static final String REDIS_HOST = "192.168.215.3";
+    private static final String REDIS_HOST = "192.168.215.2";
     private static final int REDIS_PORT = 6379;
     private static final String TEST_KEY_PREFIX = "test:redisson:";
 

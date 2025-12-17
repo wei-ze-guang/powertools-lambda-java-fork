@@ -1,0 +1,76 @@
+{
+  "properties": [
+    {
+      "name": "idempotency.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否启用幂等性功能。",
+      "defaultValue": true
+    },
+    {
+      "name": "idempotency.store-type",
+      "type": "com.wzg.idempotency.config.IdempotencyAutoConfiguration.StoreType",
+      "description": "幂等性存储类型：MEMORY、REDIS、JDBC。",
+      "defaultValue": "MEMORY"
+    },
+    {
+      "name": "idempotency.expiration-seconds",
+      "type": "java.lang.Long",
+      "description": "幂等记录过期时间（秒）。",
+      "defaultValue": 3600
+    },
+    {
+      "name": "idempotency.use-local-cache",
+      "type": "java.lang.Boolean",
+      "description": "是否启用本地 LRU 缓存。",
+      "defaultValue": false
+    },
+    {
+      "name": "idempotency.local-cache-max-items",
+      "type": "java.lang.Integer",
+      "description": "本地缓存最大条目数（仅在 use-local-cache=true 时生效）。",
+      "defaultValue": 256
+    },
+    {
+      "name": "idempotency.event-key-jmes-path",
+      "type": "java.lang.String",
+      "description": "用于生成幂等性键的 JMESPath 表达式，例如 \"orderId\" 或 \"[userId, orderId]\"。"
+    },
+    {
+      "name": "idempotency.payload-validation-jmes-path",
+      "type": "java.lang.String",
+      "description": "用于校验 payload 一致性的 JMESPath 表达式，例如 \"amount\" 或 \"*\"。"
+    },
+    {
+      "name": "idempotency.throw-on-no-idempotency-key",
+      "type": "java.lang.Boolean",
+      "description": "当无法生成幂等性键时是否抛出异常（true=严格模式，false=宽松模式）。",
+      "defaultValue": false
+    },
+    {
+      "name": "idempotency.jdbc.table-name",
+      "type": "java.lang.String",
+      "description": "JDBC 持久化使用的表名。",
+      "defaultValue": "idempotency_records"
+    },
+    {
+      "name": "idempotency.redis.host",
+      "type": "java.lang.String",
+      "description": "Redis 服务器主机名。",
+      "defaultValue": "localhost"
+    },
+    {
+      "name": "idempotency.redis.port",
+      "type": "java.lang.Integer",
+      "description": "Redis 服务器端口。",
+      "defaultValue": 6379
+    },
+    {
+      "name": "idempotency.redis.key-prefix",
+      "type": "java.lang.String",
+      "description": "幂等性记录在 Redis 中使用的键前缀。",
+      "defaultValue": "idempotency:"
+    }
+  ]
+}
+
+

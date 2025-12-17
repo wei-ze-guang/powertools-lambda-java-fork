@@ -680,6 +680,7 @@ public abstract class BasePersistenceStore implements PersistenceStore {
                     .of(now.plus(remainingTimeInMs.getAsInt(), ChronoUnit.MILLIS).toEpochMilli());
         }
 
+        // 这里把这个幂等性key保存到实体中
         DataRecord dataRecord = new DataRecord(
                 idempotencyKey,
                 DataRecord.Status.INPROGRESS,
@@ -907,6 +908,12 @@ public abstract class BasePersistenceStore implements PersistenceStore {
         cache.remove(idempotencyKey);
     }
 
+    /**
+     * 源码中他好像是测试才需要，但是我们自己写的项目没使用这个
+     * @param config
+     * @param functionName
+     * @param cache
+     */
     void configure(IdempotencyConfig config, String functionName, LRUCache<String, DataRecord> cache) {
         this.configure(config, functionName);
         this.cache = cache;

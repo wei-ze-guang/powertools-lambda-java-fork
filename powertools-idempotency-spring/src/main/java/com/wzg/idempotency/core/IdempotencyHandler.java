@@ -144,11 +144,37 @@ public class IdempotencyHandler {
      * - 最大重试次数：5次
      * - 重试原因：记录正在执行中（并发场景）
      * 
-     * 为什么需要重试？
+     * 【重试的核心目的：等待第一个请求执行成功的结果】
+     * 重试机制的本质是在等待第一个请求执行成功的结果：
+     * 1. 第一个请求：成功保存 INPROGRESS 状态，开始执行函数
+     * 2. 其他请求：发现记录状态为 INPROGRESS，抛出 IdempotencyAlreadyInProgressException
+     * 3. 重试等待：等待一段时间后，重新调用 processIdempotency()
+     * 4. 重新检查：再次获取记录，检查状态是否已变为 COMPLETED
+     * 5. 如果已变为 COMPLETED：说明第一个请求已执行成功，直接返回缓存的结果（不执行函数）
+     * 6. 如果仍为 INPROGRESS：继续等待并重试，直到第一个请求完成或达到最大重试次数
+     * 
+     * 【重试流程详解】
+     * 第一次尝试：
+     *   - processIdempotency() -> saveInProgress() 失败（记录已存在）
+     *   - getRecord() 获取记录，状态为 INPROGRESS
+     *   - handleForStatus() 抛出 IdempotencyAlreadyInProgressException
+     * 
+     * 第一次重试（等待10ms后）：
+     *   - 重新调用 processIdempotency()
+     *   - saveInProgress() 仍然失败（记录仍存在）
+     *   - getRecord() 获取记录
+     *   - 如果第一个请求已完成：状态变为 COMPLETED，返回缓存结果 ✓
+     *   - 如果第一个请求仍在执行：状态仍为 INPROGRESS，继续等待
+     * 
+     * 后续重试（等待20ms, 40ms, 80ms, 160ms）：
+     *   - 重复上述过程，直到第一个请求完成或达到最大重试次数
+     * 
+     * 【为什么需要重试？】
      * 在高并发场景下，多个请求可能同时到达：
      * - 第一个请求：成功保存 INPROGRESS 状态，开始执行函数
      * - 其他请求：发现记录已存在且状态为 INPROGRESS，需要等待第一个请求完成
      * - 重试机制：等待一段时间后重新检查，如果第一个请求已完成，可以直接返回缓存结果
+     * - 这样避免了重复执行，提高了效率，同时保证了幂等性
      * 
      * @return 函数执行结果（可能是缓存的结果，也可能是新执行的结果）
      * @throws Throwable 函数执行或幂等性处理过程中可能抛出的异常
@@ -158,6 +184,8 @@ public class IdempotencyHandler {
         for (int i = 0; true; i++) {
             try {
                 // 处理幂等性逻辑
+                // 如果记录状态为 INPROGRESS，会抛出 IdempotencyAlreadyInProgressException
+                // 如果记录状态为 COMPLETED，会直接返回缓存的结果
                 return processIdempotency();
             } catch (IdempotencyInconsistentStateException e) {
                 // 状态不一致异常：记录在保存和读取时状态不一致
@@ -168,28 +196,42 @@ public class IdempotencyHandler {
                 }
                 // 否则继续循环重试（i 会自增）
             } catch (IdempotencyAlreadyInProgressException e) {
-                // 记录正在执行中异常：另一个请求正在执行相同的操作
-                // 这是并发场景下的正常情况，需要等待并重试
+                // 【核心】记录正在执行中异常：另一个请求正在执行相同的操作
+                // 这是并发场景下的正常情况，需要等待第一个请求执行成功
+                // 
+                // 重试的目的：等待第一个请求执行成功，然后返回缓存的结果
+                // 重试流程：
+                // 1. 等待一段时间（指数退避策略）
+                // 2. 重新调用 processIdempotency()
+                // 3. 再次获取记录，检查状态是否已变为 COMPLETED
+                // 4. 如果已变为 COMPLETED：返回缓存结果（不执行函数）✓
+                // 5. 如果仍为 INPROGRESS：继续等待并重试
                 if (i < MAX_RETRIES) {
                     try {
                         // 指数退避策略：每次重试等待时间翻倍
-                        // 第1次重试：10ms
-                        // 第2次重试：20ms
-                        // 第3次重试：40ms
-                        // 第4次重试：80ms
-                        // 第5次重试：160ms
+                        // 第1次重试：等待 10ms 后，重新检查记录状态
+                        // 第2次重试：等待 20ms 后，重新检查记录状态
+                        // 第3次重试：等待 40ms 后，重新检查记录状态
+                        // 第4次重试：等待 80ms 后，重新检查记录状态
+                        // 第5次重试：等待 160ms 后，重新检查记录状态
+                        // 
+                        // 等待的目的是：给第一个请求足够的时间完成执行
+                        // 一旦第一个请求完成，记录状态会变为 COMPLETED，重试就会成功返回缓存结果
                         long sleepTime = (long) (10 * Math.pow(2, i));
                         Thread.sleep(sleepTime);
-                        LOG.debug("由于记录正在执行中，等待 {}ms 后重试（尝试 {}/{}）", 
+                        LOG.debug("由于记录正在执行中，等待 {}ms 后重试（尝试 {}/{}），等待第一个请求执行成功", 
                                 sleepTime, i + 1, MAX_RETRIES);
                     } catch (InterruptedException ie) {
                         // 线程被中断，恢复中断状态并抛出异常
                         Thread.currentThread().interrupt();
                         throw new IdempotencyPersistenceLayerException("等待执行完成时被中断", ie);
                     }
-                    continue; // 继续循环，进行下一次重试
+                    // 继续循环，进行下一次重试
+                    // 下一次重试会重新调用 processIdempotency()，检查记录状态是否已变为 COMPLETED
+                    continue;
                 } else {
                     // 达到最大重试次数，记录警告并抛出异常
+                    // 说明第一个请求执行时间太长，超过了所有重试等待时间
                     LOG.warn("达到最大重试次数（{}），记录仍在执行中，抛出异常", MAX_RETRIES);
                     throw e; // 抛出异常，让调用者处理
                 }
@@ -207,9 +249,18 @@ public class IdempotencyHandler {
      * 
      * 可能的执行路径：
      * - 记录不存在：保存 INPROGRESS -> 执行函数 -> 保存 COMPLETED -> 返回结果
-     * - 记录存在且状态为 COMPLETED：返回缓存结果
+     * - 记录存在且状态为 COMPLETED：返回缓存结果（重试成功的情况）
      * - 记录存在且状态为 INPROGRESS：抛出 IdempotencyAlreadyInProgressException（会触发重试）
      * - 记录存在但已过期：重新保存 INPROGRESS -> 执行函数 -> 保存 COMPLETED -> 返回结果
+     * 
+     * 【重试机制的关键】
+     * 这个方法在重试时会被重新调用：
+     * 1. 第一次调用：记录状态为 INPROGRESS，抛出异常，触发重试
+     * 2. 重试时再次调用：重新获取记录，检查状态是否已变为 COMPLETED
+     * 3. 如果已变为 COMPLETED：说明第一个请求已执行成功，返回缓存结果 ✓
+     * 4. 如果仍为 INPROGRESS：继续抛出异常，触发下一次重试
+     * 
+     * 所以重试的本质是：反复调用这个方法，等待第一个请求执行成功（状态变为 COMPLETED）
      * 
      * @return 函数执行结果（可能是缓存的结果，也可能是新执行的结果）
      * @throws Throwable 函数执行或幂等性处理过程中可能抛出的异常
@@ -225,14 +276,22 @@ public class IdempotencyHandler {
         } catch (IdempotencyItemAlreadyExistsException iaee) {
             // 记录已存在异常：说明之前已经处理过相同的请求
             // 需要获取现有记录并根据状态处理
+            // 
+            // 【重试时的关键】在重试时，这里会重新获取记录
+            // 如果第一个请求已执行成功，记录状态会变为 COMPLETED
+            // 如果第一个请求仍在执行，记录状态仍为 INPROGRESS
             
             // 尝试从异常中获取记录，如果没有则从持久化存储中获取
             DataRecord dr = iaee.getDataRecord().orElseGet(this::getIdempotencyRecord);
             if (dr != null) {
                 // 根据记录的状态进行处理：
-                // - COMPLETED：返回缓存结果
+                // - COMPLETED：返回缓存结果（重试成功！第一个请求已执行成功）✓
                 // - INPROGRESS：抛出 IdempotencyAlreadyInProgressException（会触发重试）
                 // - EXPIRED：重新执行（理论上不应该发生，因为 saveInProgress 会检查过期）
+                // 
+                // 【重试成功的情况】
+                // 当重试时，如果记录状态已变为 COMPLETED，说明第一个请求已执行成功
+                // handleForStatus() 会返回缓存的结果，不执行函数
                 return handleForStatus(dr);
             }
             // 如果记录为 null，说明在获取过程中被删除了，继续执行函数
@@ -328,12 +387,14 @@ public class IdempotencyHandler {
      * 2. INPROGRESS（执行中）：抛出 IdempotencyAlreadyInProgressException
      *    - 说明另一个请求正在执行相同的操作
      *    - handle() 方法会捕获此异常并进行重试
+     *    - 【重试目的】等待第一个请求执行成功，然后返回缓存的结果
      *    - 重试机制允许并发请求等待第一个请求完成
      * 
      * 3. COMPLETED（已完成）：返回缓存的结果
-     *    - 说明之前已经执行过相同的请求
+     *    - 说明之前已经执行过相同的请求，且第一个请求已执行成功
      *    - 直接返回缓存的结果，不执行函数
      *    - 这是幂等性的核心：相同请求只执行一次
+     *    - 【重试成功】当重试时发现状态已变为 COMPLETED，说明第一个请求已执行成功，返回缓存结果
      * 
      * @param record 已存在的幂等性记录
      * @return 函数执行结果（从缓存中获取）
@@ -352,6 +413,8 @@ public class IdempotencyHandler {
 
         // 检查2：记录状态为 INPROGRESS（执行中）
         // 说明另一个请求正在执行相同的操作
+        // 【重试的核心】这里抛出异常，触发 handle() 方法的重试机制
+        // 重试的目的是：等待第一个请求执行成功，然后返回缓存的结果
         if (INPROGRESS.equals(record.getStatus())) {
             // 验证 INPROGRESS 状态的过期时间
             // 如果已过期，说明状态不一致（应该已经被清理）
@@ -360,17 +423,35 @@ public class IdempotencyHandler {
                 throw new IdempotencyInconsistentStateException(
                         "记录应该已经过期（INPROGRESS 状态已超时），但状态仍为 INPROGRESS");
             }
-            // 抛出 IdempotencyAlreadyInProgressException
+            // 【关键】抛出 IdempotencyAlreadyInProgressException
             // handle() 方法会捕获此异常并进行重试
-            // 重试机制允许并发请求等待第一个请求完成
+            // 
+            // 重试流程：
+            // 1. handle() 捕获此异常，等待一段时间（指数退避）
+            // 2. 重新调用 processIdempotency()
+            // 3. 再次获取记录，检查状态是否已变为 COMPLETED
+            // 4. 如果已变为 COMPLETED：说明第一个请求已执行成功，返回缓存结果 ✓
+            // 5. 如果仍为 INPROGRESS：继续等待并重试
+            // 
+            // 所以重试的本质是：等待第一个请求执行成功的结果
             throw new IdempotencyAlreadyInProgressException(
                     "执行正在进行中，幂等性键: " + record.getIdempotencyKey());
         }
 
         // 处理3：记录状态为 COMPLETED（已完成）
-        // 说明之前已经执行过相同的请求，直接返回缓存的结果
+        // 【重试成功】说明第一个请求已执行成功，直接返回缓存的结果
+        // 
+        // 这个分支会在以下两种情况下被调用：
+        // 1. 第一次请求：记录不存在，执行函数并保存 COMPLETED 状态
+        // 2. 重复请求：记录状态为 COMPLETED，直接返回缓存结果
+        // 3. 【重试成功】重试时发现状态已变为 COMPLETED，说明第一个请求已执行成功，返回缓存结果
+        // 
+        // 重试成功的情况：
+        // - 第一次尝试：记录状态为 INPROGRESS，抛出异常，触发重试
+        // - 等待一段时间后重试：重新获取记录，状态已变为 COMPLETED
+        // - 进入此分支：返回缓存的结果，不执行函数 ✓
         try {
-            LOG.debug("从幂等性存储中获取键 '{}' 的响应，跳过函数执行",
+            LOG.debug("从幂等性存储中获取键 '{}' 的响应，跳过函数执行（可能是重试成功，第一个请求已执行完成）",
                     record.getIdempotencyKey());
 
             // 配置：responseHook - 响应钩子函数

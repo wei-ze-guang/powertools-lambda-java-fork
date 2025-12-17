@@ -1,0 +1,101 @@
+# application.yml 配置示例
+# 
+# 使用说明：
+# 1. 复制此文件为 application.yml
+# 2. 根据实际环境修改数据库连接信息
+# 3. 根据实际需求调整幂等性配置
+
+spring:
+  # 数据源配置（MySQL）
+  datasource:
+    # 数据库驱动
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库连接 URL
+    # 格式：jdbc:mysql://主机:端口/数据库名?参数
+    # 参数说明：
+    #   - useSSL=false: 禁用 SSL（开发环境）
+    #   - serverTimezone=UTC: 设置时区
+    #   - allowPublicKeyRetrieval=true: 允许公钥检索（MySQL 8.0+）
+    #   - characterEncoding=utf8mb4: 字符编码
+    #   - useUnicode=true: 使用 Unicode
+    url: jdbc:mysql://localhost:3306/idempotency_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&characterEncoding=utf8mb4&useUnicode=true
+    # 数据库用户名
+    username: root
+    # 数据库密码（请修改为实际密码）
+    password: your_password_here
+    # 连接池配置（HikariCP - Spring Boot 默认连接池）
+    hikari:
+      # 连接池最小空闲连接数（建议值：5-10）
+      minimum-idle: 5
+      # 连接池最大连接数（建议值：20-50，根据并发量调整）
+      maximum-pool-size: 20
+      # 连接超时时间（毫秒），建议 30000（30秒）
+      connection-timeout: 30000
+      # 空闲连接最大存活时间（毫秒），建议 600000（10分钟）
+      idle-timeout: 600000
+      # 连接最大存活时间（毫秒），建议 1800000（30分钟）
+      max-lifetime: 1800000
+      # 连接池名称
+      pool-name: IdempotencyHikariCP
+      # 连接测试查询
+      connection-test-query: SELECT 1
+      # 是否自动提交（建议 true）
+      auto-commit: true
+
+# 幂等性配置
+idempotency:
+  # 是否启用幂等性功能
+  enabled: true
+  # 存储类型：JDBC, REDIS, REDISSON, MEMORY
+  # - JDBC: 使用 MySQL 数据库存储（推荐生产环境）
+  # - REDIS: 使用 Redis 存储（高性能，但可能有竞态条件）
+  # - REDISSON: 使用 Redisson 存储（高性能，使用分布式锁，推荐高并发场景）
+  # - MEMORY: 使用内存存储（仅用于开发测试）
+  store-type: JDBC
+  # 记录过期时间（秒）
+  # 建议值：
+  #   - 开发环境：3600（1小时）
+  #   - 生产环境：86400（24小时）或更长
+  expiration-seconds: 3600
+  # 是否使用本地缓存
+  # true: 启用本地 LRU 缓存，提高性能但占用内存
+  # false: 禁用本地缓存，每次都访问持久化存储（推荐）
+  use-local-cache: false
+  # 本地缓存最大条目数（仅在 use-local-cache=true 时生效）
+  # 建议值：256-1024，根据内存情况调整
+  local-cache-max-items: 256
+  # JDBC 存储配置
+  jdbc:
+    # 表名（需要与数据库中的表名一致）
+    table-name: idempotency_records
+  # Redis 存储配置（如果使用 REDIS 或 REDISSON 类型）
+  redis:
+    # Redis 服务器地址
+    host: localhost
+    # Redis 服务器端口
+    port: 6380
+    # 键前缀（用于区分不同应用的幂等性记录）
+    key-prefix: idempotency:
+  # Redisson 存储配置（如果使用 REDISSON 类型）
+  redisson:
+    # 锁等待时间（秒），获取锁的最大等待时间
+    lock-wait-time: 10
+    # 锁租约时间（秒），锁的持有时间
+    lock-lease-time: 30
+
+# 日志配置
+logging:
+  level:
+    # 幂等性相关日志级别
+    # DEBUG: 详细日志，包括所有操作
+    # INFO: 一般信息日志
+    # WARN: 警告日志
+    # ERROR: 错误日志
+    com.wzg.idempotency: DEBUG
+    # Spring JDBC 日志级别
+    org.springframework.jdbc: DEBUG
+    # 数据源日志级别
+    com.zaxxer.hikari: INFO
+    # SQL 日志（可选，用于调试 SQL 语句）
+    # org.springframework.jdbc.core: DEBUG
+

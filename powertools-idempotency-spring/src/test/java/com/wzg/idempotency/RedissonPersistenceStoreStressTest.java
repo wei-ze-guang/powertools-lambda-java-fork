@@ -15,7 +15,9 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -32,9 +34,13 @@ class RedissonPersistenceStoreStressTest {
 
     private static final Logger logger = LoggerFactory.getLogger(RedissonPersistenceStoreStressTest.class);
 
-    private static final String REDIS_HOST = "192.168.215.3";
+    private static final ThreadLocalRandom  random = ThreadLocalRandom.current();
+
+
+
+    private static final String REDIS_HOST = "192.168.215.2";
     private static final int REDIS_PORT = 6379;
-    private static final String TEST_KEY_PREFIX = "test:redisson:stress:";
+    private static final String TEST_KEY_PREFIX = "test:redisson:stress:" + UUID.randomUUID().toString();
 
     private static RedissonClient redissonClient;
     private RedissonPersistenceStore redissonStore;
@@ -108,7 +114,7 @@ class RedissonPersistenceStoreStressTest {
     @AfterEach
     void tearDown() {
         if (redissonClient != null) {
-            cleanupTestData();
+            //cleanupTestData();
         }
     }
 

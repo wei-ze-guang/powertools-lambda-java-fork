@@ -6,13 +6,14 @@ import com.wzg.idempotency.exception.IdempotencyItemNotFoundException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * In-memory implementation of PersistenceStore for testing and development purposes.
  * This is the default implementation.
  */
 public class InMemoryPersistenceStore extends BasePersistenceStore {
-    private final Map<String, DataRecord> data = new HashMap<>();
+    private final Map<String, DataRecord> data = new ConcurrentHashMap<>();
 
     @Override
     public DataRecord getRecord(String idempotencyKey) throws IdempotencyItemNotFoundException {

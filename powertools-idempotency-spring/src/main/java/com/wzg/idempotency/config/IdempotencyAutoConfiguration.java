@@ -114,11 +114,18 @@ public class IdempotencyAutoConfiguration {
                 // Log warning in production
             }
         }
-        // 默认使用内存存储（适用于测试或未配置 Redis 的场景）
+        // 如果配置为 JDBC，JdbcPersistenceStoreConfiguration 会创建 JdbcPersistenceStore Bean
+        // 这里只处理 MEMORY 类型或未配置的情况
+        if (properties.getStoreType() == StoreType.JDBC) {
+            // JDBC 存储由 JdbcPersistenceStoreConfiguration 自动配置
+            // 如果到达这里，说明 JDBC 配置失败，使用内存存储作为后备
+            return new InMemoryPersistenceStore();
+        }
+        // 默认使用内存存储（适用于测试或未配置的场景）
         return new InMemoryPersistenceStore();
     }
 
     public enum StoreType {
-        MEMORY, REDIS
+        MEMORY, REDIS, JDBC
     }
 }
