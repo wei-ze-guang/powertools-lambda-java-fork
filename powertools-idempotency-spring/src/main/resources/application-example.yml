@@ -75,10 +75,10 @@ idempotency:
     # Redis 服务器端口
     port: 6380
     # 键前缀（用于区分不同应用的幂等性记录）
-    key-prefix: idempotency:
+    key-prefix: idempotency
   # Redisson 存储配置（如果使用 REDISSON 类型）
   redisson:
-    # 锁等待时间（秒），获取锁的最大等待时间
+    # 锁等待时间（秒），获取锁的最大等待时间 ,这里在  RedissonPersistenceStore 中有一个，但是好像在yml中并没有配置
     lock-wait-time: 10
     # 锁租约时间（秒），锁的持有时间
     lock-lease-time: 30

@@ -17,6 +17,10 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.expression.Expression;
+import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.stereotype.Component;
 
 import java.lang.annotation.Annotation;
@@ -208,7 +212,8 @@ public class IdempotentAspect {
             argNames = "pjp,idempotent")
     public Object around(ProceedingJoinPoint pjp, Idempotent idempotent) throws Throwable {
         // 获取被拦截的方法信息
-        Method method = ((MethodSignature) pjp.getSignature()).getMethod();
+        MethodSignature methodSignature = (MethodSignature) pjp.getSignature();
+        Method method = methodSignature.getMethod();
 
         
         // 验证：幂等性只能应用于有返回值的方法
@@ -218,9 +223,44 @@ public class IdempotentAspect {
                     "The annotated method doesn't return anything. Unable to perform idempotency on void return type");
         }
 
-        // 从方法参数中提取 payload（负载数据）
+        // 从方法参数中提取 payload（负载数据）或基于 SpEL 表达式生成原始键
         // payload 用于生成幂等性键，相同的 payload 会生成相同的键，从而保证幂等性
-        JsonNode payload = getPayload(pjp, method);
+        JsonNode payload = null;
+
+        // 优先：如果注解上配置了 SpEL 表达式，则使用表达式生成“原始键”，交给 BasePersistenceStore 做哈希
+        if (idempotent != null && idempotent.keyExpression() != null && !idempotent.keyExpression().trim().isEmpty()) {
+            String keyExpression = idempotent.keyExpression();
+            LOG.debug("使用 SpEL 表达式生成幂等性键: {}", keyExpression);
+
+            // 构造 SpEL 上下文：按参数名和 p0/p1 形式暴露方法参数
+            StandardEvaluationContext context = new StandardEvaluationContext();
+            Object[] args = pjp.getArgs();
+            String[] paramNames = methodSignature.getParameterNames();
+            for (int i = 0; i < args.length; i++) {
+                // 通过参数名访问，例如 #request、#paymentId
+                if (paramNames != null && i < paramNames.length && paramNames[i] != null) {
+                    context.setVariable(paramNames[i], args[i]);
+                }
+                // 通过索引访问，例如 #p0、#p1
+                context.setVariable("p" + i, args[i]);
+            }
+
+            ExpressionParser parser = new SpelExpressionParser();
+            Expression expression = parser.parseExpression(keyExpression);
+            Object keyValue = expression.getValue(context);
+            if (keyValue == null) {
+                LOG.warn("SpEL 表达式计算结果为 null，无法生成幂等性键: {}", keyExpression);
+            } else {
+                // 使用简单的 JsonNode 封装字符串键，后续由 BasePersistenceStore 统一处理
+                payload = JsonConfig.get().getObjectMapper().valueToTree(keyValue.toString());
+                LOG.debug("SpEL 表达式生成的原始键 payload: {}", payload);
+            }
+        }
+
+        // 如果未使用 SpEL 或 SpEL 未能生成有效键，则回退到原有的 payload 提取逻辑
+        if (payload == null) {
+            payload = getPayload(pjp, method);
+        }
         if (payload == null) {
             // 如果无法提取 payload，说明方法没有参数，或者没有使用 @IdempotencyKey 注解
             throw new IdempotencyConfigurationException(

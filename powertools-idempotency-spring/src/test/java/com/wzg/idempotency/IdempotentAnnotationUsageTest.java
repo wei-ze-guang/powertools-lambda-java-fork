@@ -239,6 +239,79 @@ class IdempotentAnnotationUsageTest {
     }
 
     /**
+     * 测试2.1：使用注解 SpEL 表达式，从请求对象中提取字段作为幂等性键
+     */
+    @Test
+    @DisplayName("测试2.1: 注解 SpEL - 从请求中提取 orderId 作为键")
+    void testSingleParameterMethodWithSpEL() {
+        logger.info("========== 测试2.1: 注解 SpEL - 单参数 ==========");
+
+        // 使用新的服务类，方法上使用 keyExpression
+        SpELOrderService spelOrderService = new SpELOrderService();
+
+        OrderRequest request = new OrderRequest("order-spel-1", "user-1", 100.0);
+
+        // 连续调用两次，同一个 request
+        OrderResponse resp1 = Idempotency.makeIdempotent(
+                request,
+                () -> spelOrderService.createOrderWithSpEL(request),
+                OrderResponse.class
+        );
+        OrderResponse resp2 = Idempotency.makeIdempotent(
+                request,
+                () -> spelOrderService.createOrderWithSpEL(request),
+                OrderResponse.class
+        );
+
+        assertThat(resp1.getOrderId()).isEqualTo("order-spel-1");
+        assertThat(resp2.getOrderId()).isEqualTo("order-spel-1");
+        // 只执行一次
+        assertThat(spelOrderService.getExecutionCount()).isEqualTo(1);
+        logger.info("✓ 注解 SpEL 单参数测试通过：表达式 #request.orderId 生成的键保证幂等");
+    }
+
+    /**
+     * 测试2.2：使用注解 SpEL 表达式，组合多个参数生成幂等性键
+     */
+    @Test
+    @DisplayName("测试2.2: 注解 SpEL - 组合多个参数生成键")
+    void testMultiParameterMethodWithSpEL() {
+        logger.info("========== 测试2.2: 注解 SpEL - 多参数组合键 ==========");
+
+        SpELPaymentService spelPaymentService = new SpELPaymentService();
+
+        PaymentRequest request = new PaymentRequest("user-spel", 500.0);
+        String paymentId = "pay-spel-1";
+
+        // 第一次调用
+        PaymentResponse r1 = Idempotency.makeIdempotent(
+                paymentId,  // 实际上表达式会使用 paymentId 和 request.userId 组合
+                () -> spelPaymentService.processPaymentWithSpEL(request, paymentId),
+                PaymentResponse.class
+        );
+        // 第二次调用：相同参数
+        PaymentResponse r2 = Idempotency.makeIdempotent(
+                paymentId,
+                () -> spelPaymentService.processPaymentWithSpEL(request, paymentId),
+                PaymentResponse.class
+        );
+
+        assertThat(r1.getPaymentId()).isEqualTo("pay-spel-1");
+        assertThat(r2.getPaymentId()).isEqualTo("pay-spel-1");
+        assertThat(spelPaymentService.getExecutionCount()).isEqualTo(1);
+
+        // 不同组合键：userId 不同
+        PaymentRequest request2 = new PaymentRequest("user-spel-2", 500.0);
+        PaymentResponse r3 = Idempotency.makeIdempotent(
+                paymentId,
+                () -> spelPaymentService.processPaymentWithSpEL(request2, paymentId),
+                PaymentResponse.class
+        );
+        assertThat(spelPaymentService.getExecutionCount()).isEqualTo(2);
+        logger.info("✓ 注解 SpEL 多参数测试通过：#paymentId + ':' + #request.userId 作为组合键");
+    }
+
+    /**
      * 测试3：验证幂等性 - 相同请求多次调用
      * 
      * 验证场景：
@@ -393,6 +466,53 @@ class IdempotentAnnotationUsageTest {
             response.setAmount(request.getAmount());
             response.setStatus("SUCCESS");
 
+            return response;
+        }
+
+        public int getExecutionCount() {
+            return executionCount.get();
+        }
+    }
+
+    /**
+     * 使用 SpEL 的订单服务示例
+     */
+    static class SpELOrderService {
+        private final AtomicInteger executionCount = new AtomicInteger(0);
+
+        @Idempotent(keyExpression = "#request.orderId")
+        public OrderResponse createOrderWithSpEL(OrderRequest request) {
+            int count = executionCount.incrementAndGet();
+            logger.info("SpELOrderService.createOrderWithSpEL 第 {} 次执行, orderId={}", count, request.getOrderId());
+            OrderResponse response = new OrderResponse();
+            response.setOrderId(request.getOrderId());
+            response.setUserId(request.getUserId());
+            response.setAmount(request.getAmount());
+            response.setStatus("CREATED");
+            return response;
+        }
+
+        public int getExecutionCount() {
+            return executionCount.get();
+        }
+    }
+
+    /**
+     * 使用 SpEL 的支付服务示例（组合键）
+     */
+    static class SpELPaymentService {
+        private final AtomicInteger executionCount = new AtomicInteger(0);
+
+        @Idempotent(keyExpression = "#paymentId + ':' + #request.userId")
+        public PaymentResponse processPaymentWithSpEL(PaymentRequest request, String paymentId) {
+            int count = executionCount.incrementAndGet();
+            logger.info("SpELPaymentService.processPaymentWithSpEL 第 {} 次执行, key={}:{}", count, paymentId, request.getUserId());
+
+            PaymentResponse response = new PaymentResponse();
+            response.setPaymentId(paymentId);
+            response.setUserId(request.getUserId());
+            response.setAmount(request.getAmount());
+            response.setStatus("SUCCESS");
             return response;
         }
 

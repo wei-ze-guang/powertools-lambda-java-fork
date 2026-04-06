@@ -90,6 +90,7 @@ class JdbcPersistenceStoreTest {
             
             // 创建执行上下文和配置
             executionContext = new SpringExecutionContext();
+
             config = IdempotencyConfig.builder()
                     .withExpiration(Duration.ofHours(1))
                     .withUseLocalCache(false)
@@ -112,9 +113,11 @@ class JdbcPersistenceStoreTest {
         if (jdbcTemplate != null && jdbcTemplate.getDataSource() != null) {
             try {
                 // 关闭数据源连接
-                if (jdbcTemplate.getDataSource() instanceof HikariDataSource) {
-                    ((HikariDataSource) jdbcTemplate.getDataSource()).close();
+                if (jdbcTemplate.getDataSource() instanceof HikariDataSource source) {
+                    source.close();
+//                    ((HikariDataSource) jdbcTemplate.getDataSource()).close();
                 }
+
                 logger.info("✓ 数据库连接已关闭");
             } catch (Exception e) {
                 logger.warn("关闭数据库连接时出错: {}", e.getMessage());

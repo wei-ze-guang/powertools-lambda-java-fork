@@ -71,8 +71,13 @@ public class RedissonPersistenceStore extends BasePersistenceStore {
     private final RedissonClient redissonClient;
     private final ObjectMapper objectMapper;
     private final String keyPrefix;
-    private final long lockWaitTime; // Maximum time to wait for lock acquisition (seconds)
-    private final long lockLeaseTime; // Lock lease time (seconds)
+    private final long lockWaitTime; // 锁等待时间 Maximum time to wait for lock acquisition (seconds)
+    private final long lockLeaseTime; // 锁续租时间 Lock lease time (seconds)
+
+    /**
+     * 这是一个 Redisson 的分布式锁 前缀，可有可无
+     */
+    private final static String REDISSON_LOCK_KEY_PREFIX = ":lock";
     
     /**
      * Creates a new RedissonPersistenceStore with default settings.
@@ -114,7 +119,7 @@ public class RedissonPersistenceStore extends BasePersistenceStore {
     @Override
     public void putRecord(DataRecord record, Instant now) throws IdempotencyItemAlreadyExistsException {
         String key = keyPrefix + record.getIdempotencyKey();
-        String lockKey = key + ":lock";
+        String lockKey = key + REDISSON_LOCK_KEY_PREFIX;
         RLock lock = redissonClient.getLock(lockKey);
         
         try {
@@ -132,6 +137,7 @@ public class RedissonPersistenceStore extends BasePersistenceStore {
             // 3. 高并发场景下的顺序性保证
             //    - 多个线程同时调用 putRecord，只有一个能获取锁
             //    - 其他线程等待，确保操作的顺序执行
+            // 最多等待lockWaitTime秒，如果获取成功，锁将在lockLeaseTime秒后自动释放
             boolean acquired = lock.tryLock(lockWaitTime, lockLeaseTime, TimeUnit.SECONDS);
             if (!acquired) {
                 LOG.warn("Failed to acquire lock for key: {} within {} seconds", key, lockWaitTime);
@@ -206,7 +212,7 @@ public class RedissonPersistenceStore extends BasePersistenceStore {
     @Override
     public void updateRecord(DataRecord record) {
         String key = keyPrefix + record.getIdempotencyKey();
-        String lockKey = key + ":lock";
+        String lockKey = key + REDISSON_LOCK_KEY_PREFIX;
         RLock lock = redissonClient.getLock(lockKey);
         
         try {
@@ -277,7 +283,7 @@ public class RedissonPersistenceStore extends BasePersistenceStore {
     @Override
     public void deleteRecord(String idempotencyKey) {
         String key = keyPrefix + idempotencyKey;
-        String lockKey = key + ":lock";
+        String lockKey = key + REDISSON_LOCK_KEY_PREFIX;
         RLock lock = redissonClient.getLock(lockKey);
         
         try {
