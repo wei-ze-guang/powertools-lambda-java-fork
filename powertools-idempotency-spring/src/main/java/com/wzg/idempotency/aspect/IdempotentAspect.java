@@ -150,7 +150,7 @@ public class IdempotentAspect {
      *                   2. 如果将来注解添加属性，可以方便访问
      *                   3. 在切点表达式中引用参数名，实现注解实例的绑定
      */
-    @Pointcut("@annotation(com.wzg.idempotency.annotation.Idempotent)")
+    @Pointcut("@annotation(idempotent)")
     public void callAt(Idempotent idempotent) {
         // 切点方法体为空是正常的，这只是定义切点的位置
         // 参数 idempotent 的作用是：

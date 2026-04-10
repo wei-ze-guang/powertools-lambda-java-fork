@@ -1,21 +1,18 @@
 package com.wzg.idempotency.config;
 
+import com.wzg.idempotency.Idempotency;
+import com.wzg.idempotency.aspect.IdempotentAspect;
 import com.wzg.idempotency.core.ExecutionContext;
 import com.wzg.idempotency.core.SpringExecutionContext;
 import com.wzg.idempotency.persistence.BasePersistenceStore;
 import com.wzg.idempotency.persistence.InMemoryPersistenceStore;
-import com.wzg.idempotency.persistence.RedisPersistenceStore;
-import com.wzg.idempotency.Idempotency;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 
 
 /**
@@ -23,10 +20,13 @@ import org.springframework.data.redis.core.StringRedisTemplate;
  */
 @Configuration
 @ConditionalOnClass(Idempotency.class)
+@ConditionalOnProperty(prefix = "idempotency", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(IdempotencyProperties.class)
+@EnableAspectJAutoProxy(proxyTargetClass = true)
 public class IdempotencyAutoConfiguration {
     
     @Bean
+    @ConditionalOnMissingBean
     public IdempotencyConfig idempotencyConfig(IdempotencyProperties properties) {
         return buildIdempotencyConfig(properties);
     }
@@ -74,54 +74,22 @@ public class IdempotencyAutoConfiguration {
         return new SpringExecutionContext();
     }
 
-
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnClass(StringRedisTemplate.class)
-    public StringRedisTemplate stringRedisTemplate(IdempotencyProperties properties) {
-        if (properties.getStoreType() == StoreType.REDIS) {
-            try {
-                IdempotencyProperties.RedisProperties redisProps = properties.getRedis();
-                RedisStandaloneConfiguration redisConfig = new RedisStandaloneConfiguration();
-                redisConfig.setHostName(redisProps.getHost());
-                redisConfig.setPort(redisProps.getPort());
-                
-                LettuceConnectionFactory connectionFactory = new LettuceConnectionFactory(redisConfig);
-                connectionFactory.afterPropertiesSet();
-                StringRedisTemplate template = new StringRedisTemplate(connectionFactory);
-                template.afterPropertiesSet();
-                return template;
-            } catch (Exception e) {
-                // Fallback to memory if Redis is not available
-                // Log warning in production
-            }
-        }
-        return null;
+    public IdempotentAspect idempotentAspect() {
+        return new IdempotentAspect();
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public BasePersistenceStore persistenceStore(IdempotencyProperties properties, 
-                                                   @org.springframework.beans.factory.annotation.Autowired(required = false) 
-                                                   StringRedisTemplate stringRedisTemplate) {
-        // 如果配置为 Redis 且 StringRedisTemplate 可用，使用 Redis 存储
-        if (properties.getStoreType() == StoreType.REDIS && stringRedisTemplate != null) {
-            try {
-                IdempotencyProperties.RedisProperties redisProps = properties.getRedis();
-                return new RedisPersistenceStore(stringRedisTemplate, redisProps.getKeyPrefix());
-            } catch (Exception e) {
-                // Fallback to memory if Redis is not available
-                // Log warning in production
-            }
-        }
-        // 如果配置为 JDBC，JdbcPersistenceStoreConfiguration 会创建 JdbcPersistenceStore Bean
-        // 这里只处理 MEMORY 类型或未配置的情况
-        if (properties.getStoreType() == StoreType.JDBC) {
-            // JDBC 存储由 JdbcPersistenceStoreConfiguration 自动配置
-            // 如果到达这里，说明 JDBC 配置失败，使用内存存储作为后备
-            return new InMemoryPersistenceStore();
-        }
-        // 默认使用内存存储（适用于测试或未配置的场景）
+    public IdempotencyInitializer idempotencyInitializer() {
+        return new IdempotencyInitializer();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "idempotency", name = "store-type", havingValue = "MEMORY", matchIfMissing = true)
+    public BasePersistenceStore inMemoryPersistenceStore() {
         return new InMemoryPersistenceStore();
     }
 

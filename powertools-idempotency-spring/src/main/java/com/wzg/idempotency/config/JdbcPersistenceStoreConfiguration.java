@@ -24,7 +24,7 @@ import javax.sql.DataSource;
 public class JdbcPersistenceStoreConfiguration {
 
     /**
-     * 创建 JdbcTemplate Bean（如果不存在）
+     * 创建 JdbcTemplate Bean（如果宿主应用提供了 DataSource 但没有提供 JdbcTemplate）
      */
     @Bean
     @ConditionalOnMissingBean
@@ -47,4 +47,3 @@ public class JdbcPersistenceStoreConfiguration {
         return new JdbcPersistenceStore(jdbcTemplate, tableName);
     }
 }
-

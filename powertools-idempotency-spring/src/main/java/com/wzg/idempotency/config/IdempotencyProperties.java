@@ -279,36 +279,10 @@ public class IdempotencyProperties {
      */
     public static class RedisProperties {
         /**
-         * Redis 服务器主机名。
-         * <p>配置项：{@code idempotency.redis.host}，默认 {@code localhost}。</p>
-         */
-        private String host = "localhost";
-        /**
-         * Redis 服务器端口。
-         * <p>配置项：{@code idempotency.redis.port}，默认 {@code 6379}。</p>
-         */
-        private int port = 6379;
-        /**
          * 幂等性键在 Redis 中使用的前缀。
          * <p>配置项：{@code idempotency.redis.key-prefix}，默认 {@code idempotency:}。</p>
          */
         private String keyPrefix = "idempotency:";
-
-        public String getHost() {
-            return host;
-        }
-
-        public void setHost(String host) {
-            this.host = host;
-        }
-
-        public int getPort() {
-            return port;
-        }
-
-        public void setPort(int port) {
-            this.port = port;
-        }
 
         public String getKeyPrefix() {
             return keyPrefix;

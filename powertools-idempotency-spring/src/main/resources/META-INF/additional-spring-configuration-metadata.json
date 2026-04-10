@@ -53,18 +53,6 @@
       "defaultValue": "idempotency_records"
     },
     {
-      "name": "idempotency.redis.host",
-      "type": "java.lang.String",
-      "description": "Redis 服务器主机名。",
-      "defaultValue": "localhost"
-    },
-    {
-      "name": "idempotency.redis.port",
-      "type": "java.lang.Integer",
-      "description": "Redis 服务器端口。",
-      "defaultValue": 6379
-    },
-    {
       "name": "idempotency.redis.key-prefix",
       "type": "java.lang.String",
       "description": "幂等性记录在 Redis 中使用的键前缀。",
@@ -72,5 +60,4 @@
     }
   ]
 }
-
 

@@ -1,2 +1,4 @@
 org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
-com.wzg.idempotency.config.IdempotencyAutoConfiguration
+com.wzg.idempotency.config.IdempotencyAutoConfiguration,\
+com.wzg.idempotency.config.RedisPersistenceStoreConfiguration,\
+com.wzg.idempotency.config.JdbcPersistenceStoreConfiguration

@@ -18,11 +18,34 @@
 
 ### 1. 添加依赖
 
+组件本身不再传递引入 Spring Boot starter，宿主应用需要提供 AOP 能力：
+
 ```xml
 <dependency>
     <groupId>com.wzg</groupId>
     <artifactId>wzg-idempotency-spring</artifactId>
     <version>1.0.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-aop</artifactId>
+</dependency>
+```
+
+如果使用 Redis/JDBC 存储，再由宿主应用按需增加：
+
+```xml
+<!-- Redis 存储 -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-redis</artifactId>
+</dependency>
+
+<!-- JDBC 存储 -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-jdbc</artifactId>
 </dependency>
 ```
 
@@ -33,13 +56,11 @@
 ```yaml
 idempotency:
   enabled: true
-  store-type: memory  # memory 或 redis
+  store-type: memory  # memory、redis 或 jdbc
   expiration-seconds: 3600
   use-local-cache: true
   local-cache-max-items: 256
   redis:
-    host: localhost
-    port: 6379
     key-prefix: "idempotency:"
 ```
 
@@ -106,11 +127,16 @@ idempotency:
 适合生产环境，提供更好的性能和持久化：
 
 ```yaml
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
 idempotency:
   store-type: redis
   redis:
-    host: localhost
-    port: 6379
+    key-prefix: "idempotency:"
 ```
 
 ## 配置说明
@@ -118,13 +144,15 @@ idempotency:
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
 | `idempotency.enabled` | boolean | true | 是否启用幂等性 |
-| `idempotency.store-type` | enum | memory | 存储类型：memory/redis |
+| `idempotency.store-type` | enum | memory | 存储类型：memory/redis/jdbc |
 | `idempotency.expiration-seconds` | long | 3600 | 记录过期时间（秒） |
 | `idempotency.use-local-cache` | boolean | false | 是否使用本地缓存 |
 | `idempotency.local-cache-max-items` | int | 256 | 本地缓存最大条目数 |
 | `idempotency.event-key-jmes-path` | string | null | 提取幂等性键的JMESPath |
 | `idempotency.payload-validation-jmes-path` | string | null | 负载验证的JMESPath |
 | `idempotency.throw-on-no-idempotency-key` | boolean | false | 找不到键时是否抛出异常 |
+| `idempotency.redis.key-prefix` | string | idempotency: | Redis 存储键前缀 |
+| `idempotency.jdbc.table-name` | string | idempotency_records | JDBC 存储表名 |
 
 ## 使用示例
 
