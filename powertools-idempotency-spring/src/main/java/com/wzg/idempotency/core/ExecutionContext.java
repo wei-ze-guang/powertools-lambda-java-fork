@@ -5,6 +5,7 @@ import java.util.OptionalInt;
 /**
  * Execution context abstraction for idempotency operations.
  * This replaces Lambda Context in Spring Boot environment.
+ * com.wzg.idempotency.core.ExecutionContext 在这里他会被引用为键
  */
 public interface ExecutionContext {
     

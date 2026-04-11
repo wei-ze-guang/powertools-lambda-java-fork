@@ -1,6 +1,7 @@
 package com.wzg.idempotency.core;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.util.OptionalInt;
@@ -8,7 +9,7 @@ import java.util.OptionalInt;
 /**
  * Spring Boot implementation of ExecutionContext.
  */
-@Component
+@ConfigurationProperties
 public class SpringExecutionContext implements ExecutionContext {
     
     @Value("${spring.application.name:default-service}")
@@ -23,6 +24,7 @@ public class SpringExecutionContext implements ExecutionContext {
     
     @Override
     public String getFunctionName() {
+        // 实际开发中我们可以替换这个成为用户userId
         return applicationName;
     }
 }

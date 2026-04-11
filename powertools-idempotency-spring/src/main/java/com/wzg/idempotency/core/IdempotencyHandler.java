@@ -126,6 +126,9 @@ public class IdempotencyHandler {
         this.executionContext = executionContext;
         this.persistenceStore = persistenceStore;
         this.config = config;
+        if (executionContext != null) {
+            config.setExecutionContext(executionContext);
+        }
         // 配置持久化存储，传入配置和函数名
         // 函数名会用于生成唯一的幂等性键前缀
         persistenceStore.configure(config, functionName);

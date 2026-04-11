@@ -27,13 +27,13 @@ public class IdempotencyInitializer implements ApplicationListener<ContextRefres
 
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
+        // Register execution context before configuring the singleton so startup-thread callers see it too.
+        idempotencyConfig.setExecutionContext(executionContext);
+
         // Initialize Idempotency singleton
         Idempotency.config()
                 .withPersistenceStore(persistenceStore)
                 .withConfig(idempotencyConfig)
                 .configure();
-        
-        // Register execution context
-        idempotencyConfig.setExecutionContext(executionContext);
     }
 }
