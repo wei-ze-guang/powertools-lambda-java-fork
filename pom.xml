@@ -66,6 +66,7 @@
         <module>powertools-validation</module>
         <module>powertools-cloudformation</module>
         <module>powertools-idempotency</module>
+        <module>wzg-idempotency</module>
         <module>powertools-large-messages</module>
         <module>powertools-e2e-tests</module>
         <module>powertools-e2e-tests/handlers</module>
